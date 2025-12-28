@@ -1,13 +1,15 @@
 'use client'
 
 import { loadCanvasState, saveCanvasState } from '@/lib/canvas-persistence'
+import { EmptyBlockUtil } from '@/lib/tldraw/shapes/empty-block/empty-block-util'
 import { SemanticBlockUtil } from '@/lib/tldraw/shapes/semantic-block-util'
+import { usePanelStore } from '@/stores/panel-store'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Editor, getSnapshot, loadSnapshot, TLComponents, Tldraw } from 'tldraw'
 import 'tldraw/tldraw.css'
 import { BlockToolbar } from './block-toolbar'
 
-const customShapeUtils = [SemanticBlockUtil]
+const customShapeUtils = [SemanticBlockUtil, EmptyBlockUtil]
 
 const customComponents: TLComponents = {
   Toolbar: null,
@@ -78,6 +80,43 @@ export function TldrawCanvasInner({ workspaceId, onEditorReady }: TldrawCanvasIn
       }
     }
   }, [editor, workspaceId])
+
+  /* -------------------------------------------------------------------------- */
+  /*                    Listener: User Created Shape Detection                  */
+  /* -------------------------------------------------------------------------- */
+  const { openPanel } = usePanelStore()
+
+  useEffect(() => {
+    if (!editor) return
+
+    const handleStoreChange = (event: any) => {
+      // We only care about user actions essentially, but let's check the changes directly
+      const changes = event.changes
+      const addedRecords = changes.added
+
+      for (const record of Object.values(addedRecords) as any[]) {
+        if (
+          record.typeName === 'shape' &&
+          record.type === 'empty-block' &&
+          record.meta?.createdBy === 'user'
+        ) {
+          // Trigger the UI flow
+          console.log('[Tldraw] User created empty-block, opening sidebar...')
+          openPanel('CREATE-BLOCK')
+        }
+      }
+    }
+
+    // specific filtering to ensure we capture relevant additions
+    const unsubscribe = editor.store.listen(handleStoreChange, {
+      source: 'user',   // Only listen to local user actions
+      scope: 'document' // Listen to document changes (shapes added)
+    })
+
+    return () => {
+      unsubscribe()
+    }
+  }, [editor, openPanel])
 
   return (
     <div className="h-full w-full relative" data-workspace-id={workspaceId}>

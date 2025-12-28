@@ -4,8 +4,8 @@ import { Button } from '@/components/ui/button'
 import { useTldrawEditorOptional } from '@/lib/tldraw/editor-context'
 import { BLOCK_COLORS, BlockType } from '@/lib/tldraw/shapes/semantic-block-util'
 import { cn } from '@/lib/utils'
-import { usePreferenceStore } from '@/stores/preference-store'
-import { BookOpen, GitBranch, Hand, LayoutGrid, Lightbulb, Server, Sparkles, StickyNote } from 'lucide-react'
+import { usePanelStore } from '@/stores/panel-store'
+import { BookOpen, GitBranch, Hand, Lightbulb, PlusSquare, Server, Sparkles, StickyNote } from 'lucide-react'
 import { createShapeId } from 'tldraw'
 
 const BLOCK_TYPES = [
@@ -18,9 +18,9 @@ const BLOCK_TYPES = [
 
 export function BlockToolbar() {
   const editor = useTldrawEditorOptional()
-  const { rightPanel, toggleRightPanel } = usePreferenceStore();
+  const { activePanelId, togglePanel } = usePanelStore();
 
-  const handleCreateBlock = (type: BlockType) => {
+  const handleCreateEmptyBlock = () => {
     if (!editor) {
       console.warn('Editor not ready')
       return
@@ -32,16 +32,12 @@ export function BlockToolbar() {
     const id = createShapeId()
     editor.createShape({
       id,
-      type: 'semantic-block',
+      type: 'empty-block',
       x: pagePoint.x - 140,
       y: pagePoint.y - 60,
-      props: {
-        blockType: type,
-        title: `New ${type.charAt(0).toUpperCase() + type.slice(1)}`,
-        summary: '',
-        status: 'draft',
-        w: 280,
-        h: 120,
+      meta: {
+        createdBy: 'user',
+        createdAt: Date.now(),
       },
     })
 
@@ -115,7 +111,19 @@ export function BlockToolbar() {
       </Button>
 
       <div className="w-px h-6 bg-border-default" />
-      {BLOCK_TYPES.map(({ type, label, icon: Icon, color }) => (
+
+      <Button
+        key='empty-block'
+        variant="ghost"
+        size="icon"
+        className="h-10 w-10 rounded-full hover:bg-surface-card-muted transition-colors"
+        onClick={() => handleCreateEmptyBlock()}
+        title="Empty Block"
+      >
+        <PlusSquare className="h-5 w-5" style={{ color: '#6B7280' }} />
+      </Button>
+
+      {/* {BLOCK_TYPES.map(({ type, label, icon: Icon, color }) => (
         <Button
           key={type}
           variant="ghost"
@@ -126,11 +134,11 @@ export function BlockToolbar() {
         >
           <Icon className="h-5 w-5" style={{ color }} />
         </Button>
-      ))}
+      ))} */}
 
       <div className="w-px h-6 bg-border-default" />
 
-      <Button
+      {/* <Button
         variant="ghost"
         size="icon"
         className="h-10 w-10 rounded-full hover:bg-surface-card-muted transition-colors"
@@ -138,15 +146,15 @@ export function BlockToolbar() {
         title="Frame"
       >
         <LayoutGrid className="h-5 w-5" style={{ color: '#6B7280' }} />
-      </Button>
+      </Button> */}
 
       <Button
         variant="ghost"
         size="icon"
         className={
-          cn("h-10 w-10 rounded-full hover:bg-surface-card-muted transition-colors", rightPanel.open ? "bg-linear-to-br from-purple-50 to-violet-50" : "")
+          cn("h-10 w-10 rounded-full hover:bg-surface-card-muted transition-colors", activePanelId === 'CHAT' ? "bg-linear-to-br from-purple-50 to-violet-50" : "")
         }
-        onClick={toggleRightPanel}
+        onClick={() => togglePanel('CHAT')}
         title="AI Frame"
       >
         <Sparkles className="h-5 w-5" style={{ color: '#8B5CF6' }} />
