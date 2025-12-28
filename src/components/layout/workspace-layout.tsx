@@ -1,10 +1,11 @@
 'use client'
 
+import { getPanelComponent } from '@/components/panels/panel-registry'
 import { cn } from '@/lib/utils'
+import { usePanelStore } from '@/stores/panel-store'
 import { usePreferenceStore } from '@/stores/preference-store'
 import { ReactNode, useEffect } from 'react'
-import { ChatSidebar } from '../chat/chat-sidebar'
-import { AssistantPanel } from './assistant-panel'
+import { DynamicPanel } from './dynamic-panel'
 import { LeftSidebar } from './left-sidebar'
 import { TopNavigation } from './top-navigation'
 
@@ -15,7 +16,8 @@ interface WorkspaceLayoutProps {
 }
 
 export function WorkspaceLayout({ canvas, workspaceId, workspaceName = 'Base' }: WorkspaceLayoutProps) {
-  const { leftPanel, toggleLeftPanel, rightPanel, toggleRightPanel, setLeftPanel, setRightPanel } = usePreferenceStore()
+  const { leftPanel, toggleLeftPanel } = usePreferenceStore()
+  const { togglePanel } = usePanelStore()
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -25,13 +27,13 @@ export function WorkspaceLayout({ canvas, workspaceId, workspaceName = 'Base' }:
       }
       if ((e.metaKey || e.ctrlKey) && e.key === 'j') {
         e.preventDefault()
-        toggleRightPanel()
+        togglePanel('CHAT', { workspaceId })
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [toggleLeftPanel, toggleRightPanel])
+  }, [toggleLeftPanel, togglePanel, workspaceId])
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-bg-primary">
@@ -57,19 +59,27 @@ export function WorkspaceLayout({ canvas, workspaceId, workspaceName = 'Base' }:
           <main className="flex-1 relative overflow-hidden h-full w-full">
             {canvas}
           </main>
-
-          <AssistantPanel
-            side="right"
-            mode="floating"
-            open={rightPanel.open}
-            onOpen={() => setRightPanel({ ...rightPanel, open: true })}
-            onClose={() => setRightPanel({ ...rightPanel, open: false })}
-          >
-            <ChatSidebar workspaceId={workspaceId} onToggle={toggleRightPanel} />
-          </AssistantPanel>
-
+          <PanelContainer />
         </div>
       </div>
     </div>
+  )
+}
+
+function PanelContainer() {
+  const { activePanelId, panelProps, config, closePanel, openPanel } = usePanelStore()
+  const PanelComponent = getPanelComponent(activePanelId)
+
+  if (!activePanelId || !PanelComponent) return null
+
+  return (
+    <DynamicPanel
+      open={!!activePanelId}
+      position={config.side || 'right'}
+      mode={config.mode || 'floating'}
+      width={config.width || 400}
+    >
+      <PanelComponent {...panelProps} />
+    </DynamicPanel>
   )
 }
