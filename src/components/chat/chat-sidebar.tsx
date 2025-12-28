@@ -2,9 +2,11 @@
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Sidebar } from '@/components/ui/sidebar-layout'
 import { useTldrawEditorOptional } from '@/lib/tldraw/editor-context'
 import { BlockStatus, BlockType, SemanticBlockShape } from '@/lib/tldraw/shapes/semantic-block-util'
 import { cn } from '@/lib/utils'
+import { usePanelStore } from '@/stores/panel-store'
 import { FileText, Loader2, MessageSquare, Send, Sparkles, Upload, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createShapeId, TLShape } from 'tldraw'
@@ -22,12 +24,13 @@ interface ToolCall {
   result?: unknown
 }
 
+
 interface ChatSidebarProps {
   workspaceId: string,
-  onToggle: () => void
 }
 
-export function ChatSidebar({ workspaceId, onToggle }: ChatSidebarProps) {
+export function ChatSidebar({ workspaceId }: ChatSidebarProps) {
+  const { closePanel } = usePanelStore()
   const editor = useTldrawEditorOptional()
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -301,149 +304,143 @@ export function ChatSidebar({ workspaceId, onToggle }: ChatSidebarProps) {
   }
 
   return (
-    <div className="absolute top-0 bottom-0 right-0 w-80 flex flex-col overflow-hidden bg-surface-card rounded-md">
-      <div className="flex items-center justify-between border-b border-border-default px-4 py-3 bg-surface-card h-11 shrink-0">
-        <div className="flex items-center gap-2">
-          <MessageSquare className="h-4 w-4 text-accent-primary" />
-          <span className="text-sm font-medium text-text-primary">Assistant</span>
-        </div>
-        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => onToggle()}>
-          <X className="h-4 w-4 text-text-secondary" />
-        </Button>
-      </div>
+    <Sidebar.Root variant="fill" width="w-60">
+      <Sidebar.Header
+        title="Assistant"
+        description="asdasd"
+        icon={<MessageSquare className="h-4 w-4 text-accent-primary" />}
+        onClose={closePanel}
+      />
 
-      <div className="flex-1 overflow-hidden relative">
-        <div className="flex h-full flex-col relative" data-workspace-id={workspaceId}>
+      <Sidebar.Body noPadding>
+        <Sidebar.ScrollArea className="p-4 space-y-4">
+          {messages.map((message) => (
+            <div
+              key={message.id}
+              className={cn(
+                'rounded-lg px-3 py-2 text-sm',
+                message.role === 'user'
+                  ? 'ml-8 bg-accent-primary text-white'
+                  : 'mr-8 bg-surface-card-muted text-text-primary'
+              )}
+            >
+              <div className="whitespace-pre-wrap">{message.content}</div>
+              {message.toolCalls && message.toolCalls.length > 0 && (
+                <div className="mt-2 pt-2 border-t border-border-default">
+                  {message.toolCalls.map((tc, i) => (
+                    <div key={i} className="flex flex-col gap-1 text-xs text-text-secondary mb-2 last:mb-0">
+                      <div className="flex items-center gap-1 font-medium">
+                        <Sparkles className="h-3 w-3" />
+                        <span>{tc.name}</span>
+                      </div>
+                      <div className="pl-4 opacity-80">
+                        {tc.name === 'search_documents' ? (
+                          <span>Found relevant context</span>
+                        ) : (
+                          <span>{JSON.stringify(tc.result).slice(0, 100)}{JSON.stringify(tc.result).length > 100 ? '...' : ''}</span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {messages.map((message) => (
-              <div
-                key={message.id}
-                className={cn(
-                  'rounded-lg px-3 py-2 text-sm',
-                  message.role === 'user'
-                    ? 'ml-8 bg-accent-primary text-white'
-                    : 'mr-8 bg-surface-card-muted text-text-primary'
-                )}
-              >
-                <div className="whitespace-pre-wrap">{message.content}</div>
-                {message.toolCalls && message.toolCalls.length > 0 && (
-                  <div className="mt-2 pt-2 border-t border-border-default">
-                    {message.toolCalls.map((tc, i) => (
-                      <div key={i} className="flex flex-col gap-1 text-xs text-text-secondary mb-2 last:mb-0">
-                        <div className="flex items-center gap-1 font-medium">
-                          <Sparkles className="h-3 w-3" />
-                          <span>{tc.name}</span>
-                        </div>
-                        <div className="pl-4 opacity-80">
-                          {tc.name === 'search_documents' ? (
-                            <span>Found relevant context</span>
-                          ) : (
-                            <span>{JSON.stringify(tc.result).slice(0, 100)}{JSON.stringify(tc.result).length > 100 ? '...' : ''}</span>
-                          )}
-                        </div>
+          {streamingContent && (
+            <div className="mr-8 rounded-lg bg-surface-card-muted px-3 py-2 text-sm text-text-primary">
+              <div className="whitespace-pre-wrap">{streamingContent}</div>
+            </div>
+          )}
+
+          {isLoading && !streamingContent && (
+            <div className="mr-8 rounded-lg bg-surface-card-muted px-3 py-2">
+              <Loader2 className="h-4 w-4 animate-spin text-text-tertiary" />
+            </div>
+          )}
+
+          <div ref={messagesEndRef} />
+        </Sidebar.ScrollArea>
+
+        {isUploadOpen && (
+          <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+            <div className="w-full max-w-sm bg-surface-card rounded-lg shadow-xl border border-border-default overflow-hidden">
+              <div className="flex items-center justify-between p-4 border-b border-border-default">
+                <h3 className="font-medium text-sm">Upload Context</h3>
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setIsUploadOpen(false)}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="p-4 space-y-4">
+                <div
+                  className="border-2 border-dashed border-border-default rounded-lg p-8 flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-surface-card-muted transition-colors"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="h-8 w-8 text-text-tertiary" />
+                  <span className="text-sm text-text-secondary">Click to select files (txt, md)</span>
+                </div>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  className="hidden"
+                  multiple
+                  accept=".txt,.md,.json,.csv"
+                  onChange={handleFileSelect}
+                />
+
+                {uploadFiles.length > 0 && (
+                  <div className="space-y-2 max-h-32 overflow-y-auto">
+                    {uploadFiles.map((file, i) => (
+                      <div key={i} className="flex items-center gap-2 text-sm text-text-primary bg-surface-card-muted p-2 rounded">
+                        <FileText className="h-4 w-4" />
+                        <span className="flex-1 truncate">{file.name}</span>
+                        <span className="text-xs text-text-tertiary">{(file.size / 1024).toFixed(1)}kb</span>
                       </div>
                     ))}
                   </div>
                 )}
-              </div>
-            ))}
 
-            {streamingContent && (
-              <div className="mr-8 rounded-lg bg-surface-card-muted px-3 py-2 text-sm text-text-primary">
-                <div className="whitespace-pre-wrap">{streamingContent}</div>
-              </div>
-            )}
-
-            {isLoading && !streamingContent && (
-              <div className="mr-8 rounded-lg bg-surface-card-muted px-3 py-2">
-                <Loader2 className="h-4 w-4 animate-spin text-text-tertiary" />
-              </div>
-            )}
-
-            <div ref={messagesEndRef} />
-          </div>
-
-          <form onSubmit={handleSubmit} className="border-t border-border-default p-3 bg-surface-card">
-            <div className="flex gap-2 items-center">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 shrink-0 hover:bg-surface-card-muted"
-                onClick={() => setIsUploadOpen(true)}
-                title="Upload Context"
-              >
-                <Upload className="h-4 w-4 text-text-secondary" />
-              </Button>
-              <Input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder={editor ? "Ask to create blocks..." : "Connecting to editor..."}
-                disabled={isLoading || !editor}
-                className="flex-1 bg-bg-secondary border-none text-sm"
-              />
-              <Button type="submit" disabled={isLoading || !input.trim() || !editor} size="icon" className="shrink-0 h-9 w-9">
-                <Send className="h-4 w-4" />
-              </Button>
-            </div>
-          </form>
-
-          {isUploadOpen && (
-            <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-              <div className="w-full max-w-sm bg-surface-card rounded-lg shadow-xl border border-border-default overflow-hidden">
-                <div className="flex items-center justify-between p-4 border-b border-border-default">
-                  <h3 className="font-medium text-sm">Upload Context</h3>
-                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setIsUploadOpen(false)}>
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-                <div className="p-4 space-y-4">
-                  <div
-                    className="border-2 border-dashed border-border-default rounded-lg p-8 flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-surface-card-muted transition-colors"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <Upload className="h-8 w-8 text-text-tertiary" />
-                    <span className="text-sm text-text-secondary">Click to select files (txt, md)</span>
-                  </div>
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    className="hidden"
-                    multiple
-                    accept=".txt,.md,.json,.csv"
-                    onChange={handleFileSelect}
-                  />
-
-                  {uploadFiles.length > 0 && (
-                    <div className="space-y-2 max-h-32 overflow-y-auto">
-                      {uploadFiles.map((file, i) => (
-                        <div key={i} className="flex items-center gap-2 text-sm text-text-primary bg-surface-card-muted p-2 rounded">
-                          <FileText className="h-4 w-4" />
-                          <span className="flex-1 truncate">{file.name}</span>
-                          <span className="text-xs text-text-tertiary">{(file.size / 1024).toFixed(1)}kb</span>
-                        </div>
-                      ))}
-                    </div>
+                <Button className="w-full" disabled={uploadFiles.length === 0 || isUploading} onClick={handleUpload}>
+                  {isUploading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    'Import Documents'
                   )}
-
-                  <Button className="w-full" disabled={uploadFiles.length === 0 || isUploading} onClick={handleUpload}>
-                    {isUploading ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Processing...
-                      </>
-                    ) : (
-                      'Import Documents'
-                    )}
-                  </Button>
-                </div>
+                </Button>
               </div>
             </div>
-          )}
-        </div>
-      </div>
-    </div>
+          </div>
+        )}
+      </Sidebar.Body>
 
+      <Sidebar.Footer>
+        <form onSubmit={handleSubmit} className="flex gap-2 items-center">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 shrink-0 hover:bg-surface-card-muted"
+            onClick={() => setIsUploadOpen(true)}
+            title="Upload Context"
+          >
+            <Upload className="h-4 w-4 text-text-secondary" />
+          </Button>
+          <Input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={editor ? "Ask to create blocks..." : "Connecting to editor..."}
+            disabled={isLoading || !editor}
+            className="flex-1 bg-bg-secondary border-none text-sm"
+          />
+          <Button type="submit" disabled={isLoading || !input.trim() || !editor} size="icon" className="shrink-0 h-9 w-9">
+            <Send className="h-4 w-4" />
+          </Button>
+        </form>
+      </Sidebar.Footer>
+    </Sidebar.Root>
   )
 }
+
